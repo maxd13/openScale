@@ -105,8 +105,14 @@ class AutoRecordService : Service() {
                 return
             }
             if (bluetoothFacade.connectionStatus.value in busy) {
-                LogManager.i(TAG, "A scale session is already running (app open?); not interfering")
-                return
+                // A session left over from the app (e.g. auto-connect on startup whose broadcast scan
+                // timed out without a terminal event) can look busy while nothing listens any more.
+                // The scale is advertising right now, so take over with a fresh session.
+                LogManager.i(TAG, "Replacing a stale scale session (${bluetoothFacade.connectionStatus.value})")
+                bluetoothFacade.disconnect()
+                withTimeoutOrNull(5.seconds) {
+                    bluetoothFacade.connectionStatus.first { it !in busy }
+                }
             }
 
             // Keep the saved-device flow hot: it is lazily shared and empty without a subscriber.
